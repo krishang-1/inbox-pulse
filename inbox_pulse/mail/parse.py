@@ -127,6 +127,35 @@ def normalise_text(text: str) -> str:
     return _WS.sub(" ", text).strip()
 
 
+# --- body cleanup: runs before the LLM sees the body and before rule-path snippets ---
+_URL = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>\"')\]]+")
+_LINKS = re.compile(r"\[link\](?:[\s|,;:()\-]*\[link\])+")
+# "On Mon, 23 Dec 2026 at 10:00, Ann <a@b.com> wrote:" (sometimes wrapped onto two lines)
+_REPLY_HEADER = re.compile(r"(?im)^[ \t]*On\b[^\n]{0,300}(?:\n[^\n]{0,300})?\bwrote:[ \t]*$")
+_SIG_DELIM = re.compile(r"(?m)^--[ \t]*$")
+_SENT_FROM = re.compile(r"(?im)^[ \t]*Sent from my\b")
+_FOOTER = re.compile(r"(?i)view (?:it |this (?:email )?)?in (?:your |a )?browser|unsubscribe|manage (?:your )?preferences|you are receiving this|you're receiving this")
+
+
+def _cut_at(text: str, pattern: re.Pattern) -> str:
+    m = pattern.search(text)
+    return text[: m.start()] if m else text
+
+
+def clean_body(text: str) -> str:
+    """Strip what is noise to a reader: links, quoted replies, signatures, footers."""
+    text = _ZERO_WIDTH.sub("", text.replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " "))
+    text = _cut_at(text, _REPLY_HEADER)  # quoted reply and everything after
+    lines = [ln for ln in text.split("\n") if not ln.lstrip().startswith(">")]
+    text = "\n".join(lines)
+    text = _cut_at(text, _SIG_DELIM)  # "-- " signature delimiter
+    text = _cut_at(text, _SENT_FROM)  # "Sent from my iPhone"
+    text = "\n".join(ln for ln in text.split("\n") if not _FOOTER.search(ln))
+    text = _URL.sub("[link]", text)
+    text = _LINKS.sub("[link]", text)
+    return _WS.sub(" ", text).strip()
+
+
 def _decode_part(part: Message) -> str:
     payload = part.get_payload(decode=True)  # undoes base64 / quoted-printable
     if payload is None:
@@ -159,7 +188,7 @@ def extract_body(msg: Message) -> str:
         text = html_to_text(html)
     else:
         text = ""
-    return normalise_text(text)[:MAX_BODY_CHARS]
+    return clean_body(text)[:MAX_BODY_CHARS]
 
 
 def _header_date(msg: Message) -> datetime | None:
