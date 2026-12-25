@@ -5,7 +5,7 @@ on:
     # Every 10 minutes, offset from the top of the hour (those runs get delayed most).
     # PRIVATE repo? Use "7-59/30 * * * *" to stay under 2,000 free minutes/month.
     - cron: "7-59/10 * * * *"
-    # Once a day: keepalive (see the keepalive job below). Also checks mail.
+    # Once a day: keepalive only (see the keepalive job below).
     - cron: "13 3 * * *"
   workflow_dispatch:
   # No pull_request trigger, on purpose: this workflow uses secrets.
@@ -13,14 +13,17 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: check-mail
-  cancel-in-progress: false
-
+# Concurrency is per JOB, not per workflow: a workflow-level group would let a
+# queued mail check replace (cancel) a pending keepalive run, and vice versa.
 jobs:
   check:
+    # The daily keepalive trigger only re-enables the workflow; it doesn't check mail.
+    if: github.event.schedule != '13 3 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: check-mail-state  # one mail check at a time (they share the state cache)
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,9 +73,13 @@ jobs:
   # repository activity. Re-enabling once a day keeps this one alive.
   # Manual fallback: Actions tab -> check-mail -> "Enable workflow".
   keepalive:
+    # Daily cron, plus manual runs so you can test it.
     if: github.event.schedule == '13 3 * * *' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    concurrency:
+      group: check-mail-keepalive  # separate group: never cancelled by mail checks
+      cancel-in-progress: false
     permissions:
       actions: write
     steps:

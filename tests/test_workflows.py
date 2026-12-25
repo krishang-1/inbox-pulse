@@ -18,10 +18,12 @@ def test_check_mail_security_properties():
     crons = [s["cron"] for s in wf["on"]["schedule"]]
     assert "7-59/10 * * * *" in crons
     assert wf["permissions"] == {"contents": "read"}
-    assert wf["concurrency"]["group"] == "check-mail"
+    assert "concurrency" not in wf  # workflow-level groups would let jobs cancel each other
 
     check = wf["jobs"]["check"]
     assert check["timeout-minutes"] == 5 and "permissions" not in check
+    assert check["if"] == "github.event.schedule != '13 3 * * *'"
+    assert check["concurrency"] == {"group": "check-mail-state", "cancel-in-progress": False}
     uses = [s.get("uses", "") for s in check["steps"]]
     assert any(u.startswith("actions/cache/restore@") for u in uses)
     assert any(u.startswith("actions/cache/save@") for u in uses)
@@ -30,6 +32,9 @@ def test_check_mail_security_properties():
 
     keep = wf["jobs"]["keepalive"]
     assert keep["permissions"] == {"actions": "write"}
+    assert "workflow_dispatch" in keep["if"]
+    assert keep["concurrency"]["cancel-in-progress"] is False
+    assert keep["concurrency"]["group"] != check["concurrency"]["group"]
     assert keep["if"].count("13 3 * * *") == 1 and "13 3 * * *" in crons
     assert "check-mail.yml/enable" in keep["steps"][0]["run"]
 
