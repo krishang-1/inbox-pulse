@@ -1,0 +1,10 @@
+From: Weird <weird@example.com>
+To: me@example.com
+Subject: Unknown charset
+Date: Thu, 24 Dec 2026 14:00:00 +0000
+Message-ID: <weird-1@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=x-made-up-charset
+Content-Transfer-Encoding: quoted-printable
+
+Bad byte here: =FF=FE end.

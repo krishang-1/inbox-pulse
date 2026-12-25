@@ -1,0 +1,9 @@
+From: =?UTF-8?Q?Jos=C3=A9_Garc=C3=ADa?= <jose@example.com>
+To: me@example.com
+Subject: =?UTF-8?B?8J+OiSBPZmZlciBsZXR0ZXI=?= =?ISO-8859-1?Q?_f=FCr_dich?=
+Date: Thu, 24 Dec 2026 15:00:00 +0000
+Message-ID: <rfc2047-1@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Plain body.

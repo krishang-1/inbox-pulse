@@ -1,0 +1,33 @@
+From: Bank Alerts <alerts@bank.example.com>
+To: me@example.com
+Subject: Statement attached
+Date: Thu, 24 Dec 2026 16:00:00 +0000
+Message-ID: <multi-1@bank.example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="OUTER"
+
+--OUTER
+Content-Type: multipart/alternative; boundary="INNER"
+
+--INNER
+Content-Type: text/plain; charset=utf-8
+
+Your statement is attached. Unusual login detected.
+--INNER
+Content-Type: text/html; charset=utf-8
+
+<p>HTML VERSION SHOULD NOT BE USED</p>
+--INNER--
+--OUTER
+Content-Type: application/pdf; name="statement.pdf"
+Content-Disposition: attachment; filename="statement.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQgQVRUQUNITUVOVF9CWVRFU19TSE9VTERfTk9UX0FQUEVBUg==
+--OUTER
+Content-Type: text/plain; name="notes.txt"
+Content-Disposition: attachment; filename="notes.txt"
+Content-Transfer-Encoding: base64
+
+QVRUQUNIRURfVEVYVF9GSUxFX1NIT1VMRF9OT1RfQVBQRUFS
+--OUTER--

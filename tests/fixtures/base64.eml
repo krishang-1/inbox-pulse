@@ -1,0 +1,11 @@
+From: HR <hr@company.example.com>
+To: me@example.com
+Subject: Interview confirmation
+Date: Thu, 24 Dec 2026 12:00:00 +0000
+Message-ID: <b64-1@company.example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: base64
+
+WW91ciBpbnRlcnZpZXcgaXMgY29uZmlybWVkIGZvciBNb25kYXkgMTA6MDAuIENhZsOpIG9uIGZs
+b29yIDIuCg==

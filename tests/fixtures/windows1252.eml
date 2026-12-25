@@ -1,0 +1,10 @@
+From: Old Mailer <old@legacy.example.com>
+To: me@example.com
+Subject: Legacy charset
+Date: Thu, 24 Dec 2026 13:00:00 +0000
+Message-ID: <cp1252-1@legacy.example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=windows-1252
+Content-Transfer-Encoding: quoted-printable
+
+He said =93hello=94 and paid =80100.
