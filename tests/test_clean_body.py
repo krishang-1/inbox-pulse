@@ -89,3 +89,21 @@ def test_rule_path_snippet_uses_clean_body():
 
     raw = b"From: a@b.com\nSubject: s\n\nCall me https://zoom.example.com/j/123\nSent from my phone\n"
     assert snippet(parse_message(raw).body) == "Call me [link]"
+
+
+def test_unsubscribe_request_mid_body_is_kept():
+    body = "\n".join(
+        ["Hi there,", "please unsubscribe me from the list", "I no longer need the updates."]
+        + [f"Paragraph {i} of my message." for i in range(1, 16)]
+        + ["Thanks, Ann", "Unsubscribe | Manage preferences"]
+    )
+    out = clean_body(body)
+    assert "please unsubscribe me from the list" in out  # mid-body: outside the last 15 lines
+    assert "Manage preferences" not in out and out.endswith("Thanks, Ann")
+
+
+def test_footer_window_counts_non_empty_lines_only():
+    body = "Line one\nYou are receiving this because you joined.\n" + "\n\n\n" * 30 + "Last line"
+    assert clean_body(body) == "Line one Last line"  # blank lines don't push it out of the window
+    long = "You are receiving this because you joined.\n" + "\n".join(f"l{i}" for i in range(15))
+    assert clean_body(long).startswith("You are receiving this")  # 16th from the end: kept

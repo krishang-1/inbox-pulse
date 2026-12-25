@@ -137,6 +137,16 @@ _SENT_FROM = re.compile(r"(?im)^[ \t]*Sent from my\b")
 _FOOTER = re.compile(r"(?i)view (?:it |this (?:email )?)?in (?:your |a )?browser|unsubscribe|manage (?:your )?preferences|you are receiving this|you're receiving this")
 
 
+FOOTER_WINDOW = 15  # footer phrases are only stripped from the last N non-empty lines
+
+
+def _drop_footer_lines(text: str) -> str:
+    lines = text.split("\n")
+    non_empty = [i for i, ln in enumerate(lines) if ln.strip()]
+    tail = set(non_empty[-FOOTER_WINDOW:])
+    return "\n".join(ln for i, ln in enumerate(lines) if not (i in tail and _FOOTER.search(ln)))
+
+
 def _cut_at(text: str, pattern: re.Pattern) -> str:
     m = pattern.search(text)
     return text[: m.start()] if m else text
@@ -150,7 +160,7 @@ def clean_body(text: str) -> str:
     text = "\n".join(lines)
     text = _cut_at(text, _SIG_DELIM)  # "-- " signature delimiter
     text = _cut_at(text, _SENT_FROM)  # "Sent from my iPhone"
-    text = "\n".join(ln for ln in text.split("\n") if not _FOOTER.search(ln))
+    text = _drop_footer_lines(text)  # only near the end: "please unsubscribe me" mid-body stays
     text = _URL.sub("[link]", text)
     text = _LINKS.sub("[link]", text)
     return _WS.sub(" ", text).strip()
