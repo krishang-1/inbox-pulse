@@ -10,6 +10,7 @@ the environment first, without overriding variables that are already set).
 
 from __future__ import annotations
 
+import math
 import os
 import re
 from datetime import time
@@ -140,7 +141,7 @@ class Config(_Strict):
             needed = self.quiet_hours.length_hours() + 1
             if self.lookback_hours < needed:
                 raise ValueError(
-                    f"lookback_hours must be >= quiet hours length + 1 ({needed:g}) "
+                    f"lookback_hours must be >= quiet hours length + 1 ({math.ceil(needed)}) "
                     "so mail that arrives during quiet hours is still picked up"
                 )
         return self
@@ -240,7 +241,8 @@ def load_config(path: str | os.PathLike[str] | None = None) -> Config:
         raise ConfigError(f"invalid config: {_safe_errors(exc)}") from None
 
 
-def load_secrets(provider: str = "callmebot") -> Secrets:
+def load_secrets(provider: str | None = "callmebot") -> Secrets:
+    """provider=None (dry run) skips the notifier variables."""
     missing = [name for name in REQUIRED_ENV if _env(name) is None]
     if provider == "callmebot":
         missing += [n for n in ("CALLMEBOT_PHONE", "CALLMEBOT_APIKEY") if _env(n) is None]
