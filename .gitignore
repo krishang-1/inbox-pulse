@@ -1,0 +1,11 @@
+# secrets and personal config — never commit
+.env
+config.yaml
+state/
+*.log
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

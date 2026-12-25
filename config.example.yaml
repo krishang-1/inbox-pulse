@@ -1,0 +1,76 @@
+# inbox-pulse configuration. Copy to config.yaml (local) or paste the whole
+# file into the INBOX_PULSE_CONFIG repository secret (GitHub Actions).
+# Nothing secret belongs here: passwords and API keys come from env / secrets.
+# But your VIP lists ARE personal, which is why on GitHub this lives in a secret.
+
+# IANA timezone name used for quiet hours, e.g. Asia/Kolkata, Europe/London
+timezone: Asia/Kolkata
+
+# How far back each run looks for unread mail. Already-processed mail is
+# remembered (as hashes), so a long window never causes duplicate alerts; it
+# only makes sure delayed or skipped runs never miss anything.
+# Must be >= quiet-hours length + 1.
+lookback_hours: 24
+
+# Max new emails examined per run (the rest are picked up next run).
+max_emails_per_run: 40
+
+# Plain English: what counts as important to YOU. Sent to the LLM with each batch.
+what_matters_to_me: |
+  I'm a student. Important: messages from professors, my college about exams,
+  deadlines, fees or results; job/internship replies and interview invites;
+  anything from my bank about fraud, failed payments or account problems;
+  personal emails written by a real person to me.
+  Not important: newsletters, marketing, social media notifications,
+  routine receipts, OTPs older than a few minutes, automated digests.
+
+quiet_hours:
+  enabled: true
+  start: "23:00"
+  end: "07:00"
+
+rules:
+  # ALWAYS alert (checked after blocked lists)
+  vip_senders: []          # e.g. ["mom@example.com", "boss@company.com"]
+  vip_domains: []          # e.g. ["mycollege.edu"]  (subdomains match too)
+  always_keywords:         # case-insensitive, matched in the subject
+    - urgent
+    - interview
+    - offer letter
+    - deadline
+  # Used only when the LLM is unavailable (fail-open): alert on these too
+  known_contacts: []       # e.g. ["friend@gmail.com"]
+
+  # NEVER alert
+  blocked_senders: []
+  blocked_domains: []
+  skip_list_unsubscribe: true   # mail with a List-Unsubscribe header = bulk
+  noreply_patterns:             # regex, matched against the sender address
+    - "^no-?reply"
+    - "^do-?not-?reply"
+    - "^notifications?@"
+    - "^newsletters?@"
+    - "^marketing@"
+    - "^mailer-daemon@"
+  promo_keywords:               # case-insensitive, matched in the subject
+    - "% off"
+    - sale
+    - unsubscribe
+    - webinar
+
+llm:
+  # Tried in order; on rate limit (429), missing model (404) or error, the next is used.
+  groq_models:
+    - openai/gpt-oss-20b
+    - qwen/qwen3.8-27b
+    - openai/gpt-oss-120b
+  openrouter_model: "meta-llama/llama-3.3-70b-instruct:free"   # used only if OPENROUTER_API_KEY is set
+  gemini_model: gemini-2.5-flash-lite                          # used only if GEMINI_API_KEY is set AND allow_gemini_free
+  allow_gemini_free: false   # Gemini's free tier may use your data to improve Google's products
+  batch_size: 8
+  body_chars: 600
+  min_score: 0.0             # extra threshold on top of "important": true
+
+notify:
+  provider: callmebot        # callmebot | meta_cloud
+  max_alerts_per_run: 5      # more than this -> one combined message

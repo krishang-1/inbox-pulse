@@ -1,0 +1,5 @@
+httpx==0.29.0
+pydantic==2.14.4
+PyYAML==6.0.5
+tzdata==2026.6
+pytest==9.2.0
