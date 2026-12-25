@@ -43,7 +43,8 @@ def rules() -> Rules:
         (mk("no-reply@bank.com"), "skip", "noreply"),
         (mk("noreply@x.com"), "skip", "noreply"),
         (mk("notifications@slack.com"), "skip", "noreply"),
-        (mk("notifications@github.com", list_unsubscribe=True), "llm", "security"),  # security sender domain
+        (mk("notifications@github.com", list_unsubscribe=True), "skip", "list_unsubscribe"),  # not a security sender
+        (mk("noreply@github.com", subject="Your weekly digest"), "llm", "security"),  # exact security sender
         (mk(subject="URGENT: 50% off today"), "skip", "promo_keyword"),
         (mk(subject="Your Offer Letter"), "alert", "keyword"),
         (mk(subject="Urgent!"), "alert", "keyword"),

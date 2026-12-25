@@ -17,7 +17,7 @@ _why: deadline change from professor_
 2. **Rules first.** These are free, instant and predictable. The first match wins:
    1. blocked senders/domains → skip
    2. VIP **senders** (exact address) → alert, even their newsletters
-   3. **security signal** → LLM, never auto-skipped. This means a security keyword in the subject ("security alert", "new sign-in", "password reset", "personal access token", …) or a sender at a security domain (accounts.google.com, github.com, …). One-time codes ("verification code", "OTP") don't count, because you asked for those yourself.
+   3. **security signal** → LLM, never auto-skipped. This means a security keyword in the subject ("security alert", "new sign-in", "password reset", "personal access token", …) or one of a few exact security sender addresses (`no-reply@accounts.google.com`, `noreply@github.com`). Ordinary notifications such as `notifications@github.com` aren't included. One-time codes ("verification code", "OTP") don't count, because you asked for those yourself.
    4. bulk signals (`List-Unsubscribe`, bulk/auto headers, `noreply@`, promo keywords) → skip, unless the sender is a VIP **domain**, in which case → LLM
    5. VIP domains → alert
    6. keywords in the subject → alert

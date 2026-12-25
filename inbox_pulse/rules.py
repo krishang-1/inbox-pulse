@@ -4,8 +4,8 @@ Order (first match wins):
   1. blocked_senders / blocked_domains                         -> skip
   2. vip_senders (exact address)                               -> alert
   3. SECURITY SIGNAL: subject has a security keyword, or the
-     sender is a security_sender_domain (unless the subject is a
-     one-time code you asked for, e.g. "verification code")    -> llm (never auto-skipped;
+     sender is exactly one of security_senders (unless the subject
+     is a one-time code you asked for, e.g. "verification code") -> llm (never auto-skipped;
                                                                    alert if the LLM is down)
   4. bulk signals: List-Unsubscribe, Precedence: bulk/list/junk,
      Auto-Submitted, noreply patterns, promo keywords:
@@ -61,9 +61,7 @@ def _keyword_hit(text: str, keywords: list[str]) -> bool:
 def is_security_signal(email: Email, rules: Rules) -> bool:
     if _keyword_hit(email.subject, rules.security_exclude_keywords):
         return False  # one-time codes you requested yourself
-    return _keyword_hit(email.subject, rules.security_keywords) or _domain_matches(
-        email.sender_domain, rules.security_sender_domains
-    )
+    return _keyword_hit(email.subject, rules.security_keywords) or email.sender_email in rules.security_senders
 
 
 def bulk_signal(email: Email, rules: Rules) -> str | None:

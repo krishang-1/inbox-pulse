@@ -74,9 +74,8 @@ class Rules(_Strict):
             "api token", "access key", "recovery email", "unusual activity", "suspicious",
         ]
     )
-    security_sender_domains: list[str] = Field(
-        default_factory=lambda: ["accounts.google.com", "github.com", "kaggle.com", "microsoft.com", "apple.com"]
-    )
+    # Exact sender addresses that also count (not domains: notifications@github.com must not)
+    security_senders: list[str] = Field(default_factory=lambda: ["no-reply@accounts.google.com", "noreply@github.com"])
     # One-time codes you asked for yourself: NOT a security signal, normal rules apply
     security_exclude_keywords: list[str] = Field(default_factory=lambda: ["verification code", "otp", "your code"])
 
@@ -89,7 +88,7 @@ class Rules(_Strict):
         "blocked_domains",
         "promo_keywords",
         "security_keywords",
-        "security_sender_domains",
+        "security_senders",
         "security_exclude_keywords",
         mode="after",
     )
@@ -97,7 +96,7 @@ class Rules(_Strict):
     def _normalise(cls, v: list[str]) -> list[str]:
         return _lower_list(v)
 
-    @field_validator("vip_domains", "blocked_domains", "security_sender_domains", mode="after")
+    @field_validator("vip_domains", "blocked_domains", mode="after")
     @classmethod
     def _strip_at(cls, v: list[str]) -> list[str]:
         return [d.lstrip("@") for d in v]

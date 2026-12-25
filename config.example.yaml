@@ -79,12 +79,9 @@ rules:
     - recovery email
     - unusual activity
     - suspicious
-  security_sender_domains:      # subdomains match too
-    - accounts.google.com
-    - github.com
-    - kaggle.com
-    - microsoft.com
-    - apple.com
+  security_senders:             # exact addresses (not domains), also count as a signal
+    - no-reply@accounts.google.com
+    - noreply@github.com
   security_exclude_keywords:    # one-time codes you asked for: treated as normal mail
     - verification code
     - otp

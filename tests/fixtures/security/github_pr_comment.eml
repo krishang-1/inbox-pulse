@@ -1,0 +1,12 @@
+From: Some Dev <notifications@github.com>
+To: me@example.com
+Subject: Re: [krishang-1/inbox-pulse] Fix quiet hours wrap (PR #12)
+Date: Thu, 24 Dec 2026 10:00:00 +0000
+Message-ID: <krishang-1/inbox-pulse/pull/12/c1@github.com>
+List-Unsubscribe: <mailto:unsub+abc@reply.github.com>
+List-ID: krishang-1/inbox-pulse <inbox-pulse.krishang-1.github.com>
+Precedence: list
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Looks good to me, one nit on the test name.

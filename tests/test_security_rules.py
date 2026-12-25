@@ -35,6 +35,7 @@ def load(name):
         ("github_pat.eml", "llm", "security"),  # from noreply@github.com
         ("instagram_new_login.eml", "llm", "security"),  # has List-Unsubscribe
         ("google_otp.eml", "skip", "noreply"),  # one-time code: normal rules, never reaches the LLM
+        ("github_pr_comment.eml", "skip", "list_unsubscribe"),  # notifications@github.com: normal bulk rules
         ("college_newsletter.eml", "llm", "vip_domain_bulk"),  # VIP domain + bulk: LLM, not auto-alert
         ("vip_newsletter.eml", "alert", "vip_sender"),  # VIP exact sender beats bulk
     ],
@@ -46,7 +47,7 @@ def test_fixture_routing(rules, fixture, verdict, rule):
 
 def test_example_config_has_security_defaults(rules):
     assert "security alert" in rules.security_keywords and "2fa" in rules.security_keywords
-    assert rules.security_sender_domains == ["accounts.google.com", "github.com", "kaggle.com", "microsoft.com", "apple.com"]
+    assert rules.security_senders == ["no-reply@accounts.google.com", "noreply@github.com"]
     assert rules.security_exclude_keywords == ["verification code", "otp", "your code"]
 
 
@@ -70,13 +71,23 @@ def test_subject_signals(rules, subject, security):
     assert is_security_signal(e, rules) is security
 
 
-def test_subdomain_of_security_sender(rules):
+def test_security_senders_are_exact_addresses(rules):
     from inbox_pulse.rules import is_security_signal
 
     e = load("google_security_alert.eml")
-    e.sender_email = "account-security-noreply@accountprotection.microsoft.com"
-    e.subject = "Microsoft account info"
+    e.subject = "Your account info"  # no keyword: only the sender can make it a signal
+    assert is_security_signal(e, rules)  # no-reply@accounts.google.com is listed
+    for sender in ("notifications@github.com", "no-reply@mail.accounts.google.com", "x@github.com"):
+        e.sender_email = sender
+        assert not is_security_signal(e, rules), sender
+    e.subject = "New sign-in from Linux"  # subject keyword works from any sender
     assert is_security_signal(e, rules)
+
+
+def test_otp_from_security_sender_is_not_a_signal(rules):
+    e = load("google_otp.eml")
+    assert e.sender_email == "no-reply@accounts.google.com"
+    assert decide(e, rules).verdict == "skip"
 
 
 def _run(tmp_path, emails, classifier, rules):
