@@ -175,6 +175,21 @@ Set `notify.provider: meta_cloud` in your config and add the secrets `META_ACCES
 
 ---
 
+## Before you push: secret scan
+
+Run this from the repo root (cmd.exe) before pushing anything public:
+
+```bat
+python scripts\secret_scan.py
+```
+
+It checks three things:
+- `.env`, `config.yaml` and `state/` aren't tracked and are git-ignored.
+- `git log -p --all` (every added line and every commit message) contains no API keys (Groq, OpenRouter, Google, `apikey=`), app passwords, or Indian phone numbers.
+- Your `IMAP_USER` address, read from `.env` at scan time, appears nowhere in history.
+
+It reports only *where* something was found (pattern, file, commit), never the value. It exits with 0 when clean and 1 when something was found. A test also runs the scan on the repo itself.
+
 ## Keeping it running
 
 GitHub turns off scheduled workflows in public repos after **60 days without repository activity**. To prevent that, `check-mail.yml` has a small `keepalive` job that runs once a day and re-enables the workflow through the GitHub API. This job is the only one with `actions: write`; the mail job has only `contents: read`.
