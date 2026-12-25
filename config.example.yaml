@@ -96,7 +96,10 @@ llm:
     - openai/gpt-oss-20b
     - qwen/qwen3.8-27b
     - openai/gpt-oss-120b
-  openrouter_model: "meta-llama/llama-3.3-70b-instruct:free"   # used only if OPENROUTER_API_KEY is set
+  openrouter_models:          # used only if OPENROUTER_API_KEY is set; tried in order
+    - google/gemma-4-31b-it:free
+    - nvidia/nemotron-3-ultra-550b-a55b:free
+    - z-ai/glm-5.3:free
   gemini_model: gemini-2.5-flash-lite                          # used only if GEMINI_API_KEY is set AND allow_gemini_free
   allow_gemini_free: false   # Gemini's free tier may use your data to improve Google's products
   batch_size: 8

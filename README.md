@@ -23,7 +23,7 @@ _why: deadline change from professor_
    6. keywords in the subject → alert
    7. everything else → LLM
 3. **The LLM decides the rest.** It reads up to 8 emails per call (sender, subject, first ~600 characters) along with your plain-English `what_matters_to_me`, and returns strict JSON: important or not, a score, a reason and a summary.
-4. **Fallback chain.** Groq `gpt-oss-20b` → `qwen3.8-27b` → `gpt-oss-120b`, then OpenRouter (optional), then Gemini (optional, opt-in). Rate limits (429) and missing models make it move on to the next one.
+4. **Fallback chain.** Groq `gpt-oss-20b` → `qwen3.8-27b` → `gpt-oss-120b`, then OpenRouter free models (optional: `gemma-4-31b-it` → `nemotron-3-ultra` → `glm-5.3`), then Gemini (optional, opt-in). Rate limits (429) and missing models (404) make it move on to the next one. Free model lineups change, so edit `llm.openrouter_models` if one disappears. The current list is at <https://openrouter.ai/api/v1/models>; look for ids ending in `:free`.
 5. **Fail open.** If every LLM fails, you are still alerted for security-signalled mail and for mail from VIPs, `known_contacts`, or anything Gmail marked Important. Other mail is left for the next run, so nothing is lost.
 6. **Quiet hours.** No checks run during your quiet hours. The first run afterwards looks back over the whole window, so night-time mail arrives in the morning.
 7. **Batching.** You get at most 5 messages per run. If there are more alerts, they are combined into one message.
@@ -80,7 +80,7 @@ Sign up at <https://console.groq.com> → **API Keys** → *Create API key*. The
 | `GROQ_API_KEY` | from step 4 |
 | `CALLMEBOT_PHONE` | your number with country code, digits only, e.g. `919876543210` |
 | `CALLMEBOT_APIKEY` | from step 3 |
-| `OPENROUTER_API_KEY` | *optional* extra fallback ([openrouter.ai](https://openrouter.ai), free models ≈ 50 requests/day) |
+| `OPENROUTER_API_KEY` | *optional* extra fallback ([openrouter.ai](https://openrouter.ai), free models ≈ 50 requests/day). The providers behind free models may log prompts, so check OpenRouter's privacy settings before enabling it |
 | `GEMINI_API_KEY` | *optional*, see the warning below |
 
 With the [GitHub CLI](https://cli.github.com) you can do this from **cmd.exe** instead, inside your fork's folder:

@@ -117,7 +117,15 @@ class LLM(_Strict):
     groq_models: list[str] = Field(
         default_factory=lambda: ["openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]
     )
-    openrouter_model: str = "meta-llama/llama-3.3-70b-instruct:free"
+    # Tried in order, only if OPENROUTER_API_KEY is set. Chosen 2026-12-25 from the
+    # public https://openrouter.ai/api/v1/models list (":free" text models).
+    openrouter_models: list[str] = Field(
+        default_factory=lambda: [
+            "google/gemma-4-31b-it:free",
+            "nvidia/nemotron-3-ultra-550b-a55b:free",
+            "z-ai/glm-5.3:free",
+        ]
+    )
     gemini_model: str = "gemini-2.5-flash-lite"
     allow_gemini_free: bool = False
     batch_size: int = Field(default=8, ge=1, le=8)
@@ -126,6 +134,19 @@ class LLM(_Strict):
     timeout_seconds: float = Field(default=30.0, gt=0)
     max_wait_seconds: float = Field(default=10.0, ge=0, description="wait for a 429 retry-after up to this long")
     stage_budget_seconds: float = Field(default=180.0, gt=0, description="total time allowed for LLM calls per run")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_openrouter_model(cls, data):
+        """Accept the old single `openrouter_model:` key; it is tried first."""
+        if isinstance(data, dict) and "openrouter_model" in data:
+            data = dict(data)
+            legacy = data.pop("openrouter_model")
+            models = list(data.get("openrouter_models") or cls.model_fields["openrouter_models"].default_factory())
+            if legacy:
+                models = [str(legacy)] + [x for x in models if x != legacy]
+            data["openrouter_models"] = models
+        return data
 
 
 class Notify(_Strict):

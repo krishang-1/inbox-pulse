@@ -1,6 +1,6 @@
 """OpenAI-compatible chat calls with an ordered fallback chain.
 
-Chain: Groq models (config order) -> OpenRouter (if key) -> Gemini (if key AND
+Chain: Groq models (config order) -> OpenRouter models (if key) -> Gemini (if key AND
 allow_gemini_free). Per endpoint:
   * 429: if retry-after <= max_wait, wait and retry once; otherwise cool the
     endpoint down for retry-after seconds (rest of the run for daily limits)
@@ -74,13 +74,11 @@ def build_chain(llm: LLM, secrets: Secrets) -> list[Endpoint]:
     if secrets.groq_api_key:
         key = secrets.groq_api_key.get_secret_value()
         chain += [Endpoint("groq", m, GROQ_URL, key) for m in llm.groq_models]
-    if secrets.openrouter_api_key and llm.openrouter_model:
-        chain.append(
-            Endpoint(
-                "openrouter", llm.openrouter_model, OPENROUTER_URL,
-                secrets.openrouter_api_key.get_secret_value(), {"X-Title": "inbox-pulse"},
-            )
-        )
+    if secrets.openrouter_api_key:
+        key = secrets.openrouter_api_key.get_secret_value()
+        chain += [
+            Endpoint("openrouter", m, OPENROUTER_URL, key, {"X-Title": "inbox-pulse"}) for m in llm.openrouter_models
+        ]
     if secrets.gemini_api_key and llm.allow_gemini_free and llm.gemini_model:
         # key goes in the Authorization header, never in the URL
         chain.append(Endpoint("gemini", llm.gemini_model, GEMINI_URL, secrets.gemini_api_key.get_secret_value()))
@@ -101,7 +99,9 @@ def parse_retry_after(value: str | None) -> float | None:
         return None
 
 
-_GONE_MARKERS = ("model_not_found", "decommissioned", "does not exist", "not found", "no endpoints found")
+_GONE_MARKERS = (
+    "model_not_found", "decommissioned", "does not exist", "not found", "no endpoints found", "not a valid model",
+)
 
 
 @dataclass

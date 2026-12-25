@@ -115,7 +115,7 @@ def test_400_decommissioned_treated_as_gone():
 def test_auth_failure_skips_whole_provider_then_openrouter():
     c, rec, _ = make({"openai/gpt-oss-20b": [httpx.Response(401)]}, openrouter_api_key="or-key")
     out = c.classify([mk(1)], "x")
-    assert out and models(rec) == ["openai/gpt-oss-20b", LLM().openrouter_model]
+    assert out and models(rec) == ["openai/gpt-oss-20b", LLM().openrouter_models[0]]
     assert str(rec.calls[-1][1].url) == OPENROUTER_URL
 
 
@@ -192,3 +192,22 @@ def test_debug_log_names_answering_model(caplog):
     c, rec, _ = make({"openai/gpt-oss-20b": [httpx.Response(429, headers={"retry-after": "600"})]})
     c.classify([mk(1)], "x")
     assert "batch 1 (1 emails) answered by groq:qwen/qwen3.8-27b" in caplog.text
+
+
+def test_openrouter_free_models_in_order_and_404_skips():
+    llm = LLM()
+    script = {m: [httpx.Response(500)] for m in llm.groq_models}
+    script[llm.openrouter_models[0]] = [httpx.Response(404, json={"error": {"message": "No endpoints found for model"}})]
+    script[llm.openrouter_models[1]] = [httpx.Response(400, json={"error": {"message": "x is not a valid model ID"}})]
+    c, rec, _ = make(script, openrouter_api_key="or-key")
+    assert c.classify([mk(1)], "x")
+    assert models(rec)[3:] == llm.openrouter_models  # all three tried, in order
+    assert [ep.dead for ep in c.chain if ep.provider == "openrouter"] == [True, True, False]
+    assert all(m.endswith(":free") for m in llm.openrouter_models)
+
+
+def test_legacy_openrouter_model_key_still_accepted():
+    llm = LLM.model_validate({"openrouter_model": "old/model:free"})
+    assert llm.openrouter_models[0] == "old/model:free" and len(llm.openrouter_models) == 4
+    llm = LLM.model_validate({"openrouter_model": "a:free", "openrouter_models": ["b:free", "a:free"]})
+    assert llm.openrouter_models == ["a:free", "b:free"]
