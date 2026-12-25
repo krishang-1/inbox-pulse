@@ -111,6 +111,24 @@ python -m inbox_pulse.main
 
 `DRY_RUN=1` connects to your inbox and the LLM, then **prints** what it would do, without sending WhatsApp messages or saving state, so you can repeat it as often as you like. Senders and subjects only appear when `LOG_LEVEL=DEBUG` is also set, and never on GitHub Actions.
 
+**Testing flags** (refused unless `DRY_RUN=1`), for trying it on mail you've already read:
+
+```bat
+python -m inbox_pulse.main --include-read --lookback-hours 72 --limit 30
+```
+
+- `--include-read` also looks at read mail
+- `--lookback-hours N` overrides `lookback_hours`
+- `--limit N` caps how many emails are examined (default 50 in dry runs)
+
+With `LOG_LEVEL=DEBUG`, it also shows which model answered each LLM batch.
+
+**Check WhatsApp delivery** with one test message. This reads no mail. Run `set DRY_RUN=` first to clear the variable:
+
+```bat
+python -m inbox_pulse.main --test-notify
+```
+
 To send for real from your machine, run `set DRY_RUN=` (empty) and run it again.
 
 Running tests: `python -m pytest -q` (no network calls).

@@ -4,10 +4,14 @@
 
 Env: DRY_RUN=1 (decide and print, send nothing, save nothing),
      LOG_LEVEL=DEBUG (with DRY_RUN, locally only: show senders/subjects).
+
+Testing flags (DRY_RUN=1 only): --include-read, --lookback-hours N, --limit N
+One-off check of WhatsApp delivery: --test-notify
 """
 
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 from dataclasses import dataclass, field
@@ -197,16 +201,90 @@ def run(
     return 1 if failed else 0
 
 
-def main() -> int:
+DRY_RUN_DEFAULT_LIMIT = 50
+MAX_TEST_LOOKBACK = 24 * 31
+
+
+def _positive_int(value: str) -> int:
+    try:
+        n = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("must be a whole number") from None
+    if n < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return n
+
+
+def _lookback(value: str) -> int:
+    n = _positive_int(value)
+    if n > MAX_TEST_LOOKBACK:
+        raise argparse.ArgumentTypeError(f"must be at most {MAX_TEST_LOOKBACK}")
+    return n
+
+
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="python -m inbox_pulse.main",
+        description="Check mail once and send WhatsApp alerts for important emails.",
+    )
+    testing = parser.add_argument_group("testing flags (only with DRY_RUN=1)")
+    testing.add_argument("--include-read", action="store_true", help="also look at mail you have already read")
+    testing.add_argument("--lookback-hours", type=_lookback, metavar="N", help="override lookback_hours from config")
+    testing.add_argument(
+        "--limit", type=_positive_int, metavar="N",
+        help=f"max emails to examine (default {DRY_RUN_DEFAULT_LIMIT} in dry runs)",
+    )
+    parser.add_argument(
+        "--test-notify", action="store_true",
+        help="send one test WhatsApp message and exit (no mail is read; not with DRY_RUN)",
+    )
+    return parser.parse_args(argv)
+
+
+def send_test_notification(cfg: Config, secrets: Secrets, client: httpx.Client) -> int:
+    notifier = build_notifier(cfg, secrets, client)
+    alert = Alert(
+        key="test",
+        sender="inbox-pulse",
+        subject="Test message",
+        summary="If you can read this, WhatsApp alerts are working.",
+        reason="--test-notify",
+    )
+    delivered, _ = notifier.deliver([alert], cfg.notify.max_alerts_per_run)
+    if delivered:
+        log.info("test message sent via %s", notifier.name)
+        return 0
+    log.error("test message failed via %s", notifier.name)
+    return 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
     load_dotenv(os.environ.get("ENV_FILE", ".env"))
     setup_logging()
     dry_run = env_flag("DRY_RUN")
+
+    testing_flags = args.include_read or args.lookback_hours is not None or args.limit is not None
+    if testing_flags and not dry_run:
+        log.error("--include-read, --lookback-hours and --limit are testing flags: they need DRY_RUN=1")
+        return 2
+    if args.test_notify and (dry_run or testing_flags):
+        log.error("--test-notify sends a real message: run it without DRY_RUN and without testing flags")
+        return 2
+
     try:
         cfg = load_config()
-        secrets: Secrets = load_secrets(None if dry_run else cfg.notify.provider)
+        if args.test_notify:
+            secrets: Secrets = load_secrets(cfg.notify.provider, require_imap=False)
+        else:
+            secrets = load_secrets(None if dry_run else cfg.notify.provider)
     except ConfigError as exc:
         log.error("%s", safe_message(exc))
         return 2
+
+    if args.test_notify:
+        with httpx.Client(follow_redirects=False) as client:
+            return send_test_notification(cfg, secrets, client)
 
     now = datetime.now(cfg.tz)
     if in_quiet_hours(now, cfg.quiet_hours):
@@ -214,6 +292,14 @@ def main() -> int:
             log.info("quiet hours: not checking mail this run")
             return 0
         print("Note: it is quiet hours now; a real run would skip. Continuing because DRY_RUN=1.")
+
+    lookback = args.lookback_hours or cfg.lookback_hours
+    limit = (args.limit or DRY_RUN_DEFAULT_LIMIT) if dry_run else cfg.max_emails_per_run
+    if dry_run:
+        print(
+            f"Dry-run settings: lookback {lookback}h, limit {limit}, "
+            f"{'read + unread' if args.include_read else 'unread only'}"
+        )
 
     state_path = os.environ.get("STATE_PATH") or "state/state.json"
     with httpx.Client(follow_redirects=False) as client:
@@ -224,15 +310,17 @@ def main() -> int:
         notifier = None if dry_run else build_notifier(cfg, secrets, client)
 
         def fetch(is_seen: Callable[[str], bool]) -> FetchResult:
+            assert secrets.imap_host and secrets.imap_user and secrets.imap_app_password
             return fetch_new_mail(
                 host=secrets.imap_host,
                 port=secrets.imap_port,
                 user=secrets.imap_user.get_secret_value(),
                 password=secrets.imap_app_password.get_secret_value(),
-                lookback_hours=cfg.lookback_hours,
-                max_emails=cfg.max_emails_per_run,
+                lookback_hours=lookback,
+                max_emails=limit,
                 is_seen=is_seen,
                 now=now,
+                include_read=args.include_read,
             )
 
         try:

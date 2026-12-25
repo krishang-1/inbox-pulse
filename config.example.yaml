@@ -21,6 +21,8 @@ what_matters_to_me: |
   deadlines, fees or results; job/internship replies and interview invites;
   anything from my bank about fraud, failed payments or account problems;
   personal emails written by a real person to me.
+  Security alerts: new sign-ins, password resets, new API tokens or keys,
+  2FA changes. Alert on these even if it might have been me.
   Not important: newsletters, marketing, social media notifications,
   routine receipts, OTPs older than a few minutes, automated digests.
 

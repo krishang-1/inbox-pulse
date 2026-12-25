@@ -180,13 +180,87 @@ def test_main_quiet_hours_does_not_fetch(monkeypatch, tmp_path):
     now = datetime.now(timezone.utc)
     if now.hour == 23 and now.minute == 59:
         pytest.skip("edge of quiet window")
-    assert m.main() == 0 and called == []
+    assert m.main([]) == 0 and called == []
 
 
 def test_main_config_error_exit_code(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    assert m.main() == 2
+    assert m.main([]) == 2
 
 
 def test_snippet():
     assert m.snippet("a b c", 2) == "a b…" and m.snippet("a b", 5) == "a b"
+
+
+# ---------------------------------------------------------------- CLI flags
+
+def _env_for_main(monkeypatch, tmp_path, **extra):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("INBOX_PULSE_CONFIG", "what_matters_to_me: x\ntimezone: UTC\nmax_emails_per_run: 40\n")
+    env = {"IMAP_HOST": "h", "IMAP_USER": "u", "IMAP_APP_PASSWORD": "p", "CALLMEBOT_PHONE": "1", "CALLMEBOT_APIKEY": "2"}
+    env.update(extra)
+    for k, val in env.items():
+        monkeypatch.setenv(k, val)
+    calls = []
+    monkeypatch.setattr(m, "fetch_new_mail", lambda **kw: calls.append(kw) or FetchResult(path="generic"))
+    return calls
+
+
+@pytest.mark.parametrize("argv", [["--include-read"], ["--lookback-hours", "72"], ["--limit", "5"]])
+def test_testing_flags_refused_without_dry_run(monkeypatch, tmp_path, argv, capsys):
+    calls = _env_for_main(monkeypatch, tmp_path)
+    assert m.main(argv) == 2 and calls == []
+    assert "need DRY_RUN=1" in capsys.readouterr().err
+
+
+def test_testing_flags_passed_through_in_dry_run(monkeypatch, tmp_path, capsys):
+    calls = _env_for_main(monkeypatch, tmp_path, DRY_RUN="1")
+    assert m.main(["--include-read", "--lookback-hours", "72", "--limit", "7"]) == 0
+    assert calls[0]["include_read"] is True and calls[0]["lookback_hours"] == 72 and calls[0]["max_emails"] == 7
+    assert "lookback 72h, limit 7, read + unread" in capsys.readouterr().out
+
+
+def test_dry_run_default_limit_50(monkeypatch, tmp_path):
+    calls = _env_for_main(monkeypatch, tmp_path, DRY_RUN="1")
+    assert m.main([]) == 0
+    assert calls[0]["max_emails"] == 50 and calls[0]["include_read"] is False and calls[0]["lookback_hours"] == 24
+
+
+def test_real_run_uses_config_limit(monkeypatch, tmp_path):
+    calls = _env_for_main(monkeypatch, tmp_path)
+    assert m.main([]) == 0
+    assert calls[0]["max_emails"] == 40 and calls[0]["include_read"] is False
+
+
+@pytest.mark.parametrize("argv", [["--limit", "0"], ["--lookback-hours", "abc"], ["--lookback-hours", "100000"]])
+def test_bad_flag_values(argv):
+    with pytest.raises(SystemExit):
+        m.parse_args(argv)
+
+
+def test_test_notify_sends_one_message_without_imap(monkeypatch, tmp_path, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("INBOX_PULSE_CONFIG", "what_matters_to_me: x\n")
+    monkeypatch.setenv("CALLMEBOT_PHONE", "919999000111")
+    monkeypatch.setenv("CALLMEBOT_APIKEY", "k")
+    fake = FakeNotifier()
+    monkeypatch.setattr(m, "build_notifier", lambda cfg, secrets, client: fake)
+    monkeypatch.setattr(m, "fetch_new_mail", lambda **kw: pytest.fail("must not read mail"))
+    assert m.main(["--test-notify"]) == 0
+    assert len(fake.texts) == 1 and "WhatsApp alerts are working" in fake.texts[0]
+    out = capsys.readouterr()
+    assert "test message sent via fake" in out.err
+    assert "919999000111" not in out.err + out.out
+
+
+def test_test_notify_failure_exit_code(monkeypatch, tmp_path):
+    _env_for_main(monkeypatch, tmp_path)
+    monkeypatch.setattr(m, "build_notifier", lambda cfg, secrets, client: FakeNotifier(fail=True))
+    assert m.main(["--test-notify"]) == 1
+
+
+@pytest.mark.parametrize("env,argv", [({"DRY_RUN": "1"}, ["--test-notify"]), ({"DRY_RUN": "1"}, ["--test-notify", "--include-read"])])
+def test_test_notify_refused_in_dry_run(monkeypatch, tmp_path, env, argv):
+    _env_for_main(monkeypatch, tmp_path, **env)
+    monkeypatch.setattr(m, "build_notifier", lambda *a: pytest.fail("must not build notifier"))
+    assert m.main(argv) == 2

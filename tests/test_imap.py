@@ -167,3 +167,15 @@ def test_parse_labels():
 
 def test_imap_date_is_locale_free():
     assert imap.imap_date(datetime(2026, 3, 4)) == "04-Mar-2026"
+
+
+def test_include_read_drops_unread_filter():
+    conn = FakeIMAP(MSGS)
+    imap.fetch_new_mail(host="imap.example.com", port=993, user="me", password="pw", lookback_hours=72,
+                        max_emails=50, is_seen=lambda k: False, now=NOW, connect=lambda h, p: conn, include_read=True)
+    query = conn.commands[0][1][1]
+    assert "is:unread" not in query and f"after:{int((NOW - timedelta(hours=72)).timestamp())}" in query
+    conn = FakeIMAP(MSGS, gmail=False)
+    imap.fetch_new_mail(host="imap.example.com", port=993, user="me", password="pw", lookback_hours=72,
+                        max_emails=50, is_seen=lambda k: False, now=NOW, connect=lambda h, p: conn, include_read=True)
+    assert conn.commands[0] == ("SEARCH", ("SINCE", "21-Dec-2026"))

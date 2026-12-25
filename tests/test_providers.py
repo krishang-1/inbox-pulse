@@ -183,3 +183,12 @@ def test_budget_exhausted_leaves_rest_unclassified():
 @pytest.mark.parametrize("value,expected", [("3", 3.0), ("2.5", 2.5), (None, None), ("junk", None)])
 def test_parse_retry_after(value, expected):
     assert parse_retry_after(value) == expected
+
+
+def test_debug_log_names_answering_model(caplog):
+    import logging
+
+    caplog.set_level(logging.DEBUG, logger="inbox_pulse")
+    c, rec, _ = make({"openai/gpt-oss-20b": [httpx.Response(429, headers={"retry-after": "600"})]})
+    c.classify([mk(1)], "x")
+    assert "batch 1 (1 emails) answered by groq:qwen/qwen3.8-27b" in caplog.text

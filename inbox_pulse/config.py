@@ -155,9 +155,9 @@ class Config(_Strict):
 class Secrets(BaseModel):
     """Secrets from the environment. SecretStr keeps them out of repr()/str()."""
 
-    imap_host: str
-    imap_user: SecretStr
-    imap_app_password: SecretStr
+    imap_host: str | None = None  # load_secrets() requires these unless require_imap=False
+    imap_user: SecretStr | None = None
+    imap_app_password: SecretStr | None = None
     imap_port: int = 993
     groq_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None
@@ -242,9 +242,9 @@ def load_config(path: str | os.PathLike[str] | None = None) -> Config:
         raise ConfigError(f"invalid config: {_safe_errors(exc)}") from None
 
 
-def load_secrets(provider: str | None = "callmebot") -> Secrets:
-    """provider=None (dry run) skips the notifier variables."""
-    missing = [name for name in REQUIRED_ENV if _env(name) is None]
+def load_secrets(provider: str | None = "callmebot", require_imap: bool = True) -> Secrets:
+    """provider=None (dry run) skips the notifier variables; require_imap=False (--test-notify) skips IMAP."""
+    missing = [name for name in REQUIRED_ENV if require_imap and _env(name) is None]
     if provider == "callmebot":
         missing += [n for n in ("CALLMEBOT_PHONE", "CALLMEBOT_APIKEY") if _env(n) is None]
     elif provider == "meta_cloud":

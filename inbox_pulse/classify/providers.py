@@ -132,6 +132,7 @@ class Classifier:
         self.dead_providers: set[str] = set()
         self.stats = Stats()
         self._deadline = 0.0
+        self.last_label = ""
 
     # --- one HTTP call ---
     def _call(self, ep: Endpoint, messages: list[dict]) -> str:
@@ -210,6 +211,7 @@ class Classifier:
                     parsed_retry = True
                     msgs = messages + [{"role": "user", "content": RETRY_NOTE.format(ids=", ".join(expected))}]
                     continue
+                self.last_label = ep.label
                 return {ids[i].key: v for i, v in verdicts.items()}
         return None
 
@@ -224,9 +226,12 @@ class Classifier:
                 self.stats.batches_failed += 1
                 continue
             result = self.classify_batch(batch, what_matters)
+            batch_no = start // size + 1
             if result is None:
                 self.stats.batches_failed += 1
+                log.debug("batch %d (%d emails): no provider answered", batch_no, len(batch))
             else:
                 self.stats.batches_ok += 1
+                log.debug("batch %d (%d emails) answered by %s", batch_no, len(batch), self.last_label)
                 out.update(result)
         return out

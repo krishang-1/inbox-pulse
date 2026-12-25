@@ -149,17 +149,20 @@ def is_gmail(conn: IMAPConn, host: str) -> bool:
     return "X-GM-EXT-1" in caps or host.endswith("gmail.com") or host.endswith("googlemail.com")
 
 
-def search_unread(conn: IMAPConn, gmail: bool, since: datetime) -> tuple[list[str], str]:
+def search_mail(conn: IMAPConn, gmail: bool, since: datetime, include_read: bool = False) -> tuple[list[str], str]:
+    """Unread mail since `since` (include_read=True drops the unread filter; testing only)."""
     since_day = imap_date((since - timedelta(days=1)).astimezone(timezone.utc))
+    unread = "" if include_read else "is:unread "
     if gmail:
         after = int(since.timestamp())
-        uids = _search(conn, "X-GM-RAW", f'"is:unread after:{after} {GMAIL_SKIP}"')
+        uids = _search(conn, "X-GM-RAW", f'"{unread}after:{after} {GMAIL_SKIP}"')
         if uids is not None:
             return uids, "gmail-raw-after"
-        uids = _search(conn, "X-GM-RAW", f'"is:unread {GMAIL_SKIP}"', "SINCE", since_day)
+        uids = _search(conn, "X-GM-RAW", f'"{unread}{GMAIL_SKIP}"', "SINCE", since_day)
         if uids is not None:
             return uids, "gmail-raw-since"
-    uids = _search(conn, "UNSEEN", "SINCE", since_day)
+    criteria = ("SINCE", since_day) if include_read else ("UNSEEN", "SINCE", since_day)
+    uids = _search(conn, *criteria)
     if uids is None:
         raise ImapError("search failed")
     return uids, "generic"
@@ -193,6 +196,7 @@ def fetch_new_mail(
     is_seen: Callable[[str], bool],
     now: datetime,
     connect: Callable[[str, int], IMAPConn] = default_connect,
+    include_read: bool = False,
 ) -> FetchResult:
     since = now - timedelta(hours=lookback_hours)
     try:
@@ -209,7 +213,7 @@ def fetch_new_mail(
         if typ != "OK":
             raise ImapError("could not open INBOX read-only")
 
-        uids, path = search_unread(conn, gmail, since)
+        uids, path = search_mail(conn, gmail, since, include_read)
         result = FetchResult(path=path)
         if not uids:
             return result
