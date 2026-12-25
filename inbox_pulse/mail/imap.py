@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Iterable, Protocol
 
-from ..log import err_name, get_logger
+from ..log import SafeError, err_name, get_logger
 from .parse import Email, parse_message
 
 log = get_logger("imap")
@@ -36,7 +36,7 @@ _LABEL_TOKEN = re.compile(rb'"((?:[^"\\]|\\.)*)"|([^\s"]+)')
 _START_RE = re.compile(rb"^\d+ \(")
 
 
-class ImapError(Exception):
+class ImapError(SafeError):
     """Safe-to-log IMAP failure (message never contains mailbox content)."""
 
 

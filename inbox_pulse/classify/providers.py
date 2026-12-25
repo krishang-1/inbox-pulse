@@ -23,7 +23,7 @@ from typing import Callable
 import httpx
 
 from ..config import LLM, Secrets
-from ..log import err_name, get_logger
+from ..log import SafeError, err_name, get_logger, safe_message
 from ..mail.parse import Email
 from .prompt import RETRY_NOTE, ParseError, Verdict, build_messages, parse_verdicts
 
@@ -50,7 +50,7 @@ class AuthFailed(Exception):
     pass
 
 
-class ProviderError(Exception):
+class ProviderError(SafeError):
     pass
 
 
@@ -200,7 +200,7 @@ class Classifier:
                     break
                 except ProviderError as exc:
                     self.stats.errors += 1
-                    log.info("%s error (%s), trying next", ep.label, exc.args[0] if exc.args else "error")
+                    log.info("%s error (%s), trying next", ep.label, safe_message(exc))
                     break
                 except ParseError:
                     self.stats.parse_failures += 1

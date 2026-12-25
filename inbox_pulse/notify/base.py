@@ -6,7 +6,7 @@ import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from ..log import err_name, get_logger
+from ..log import SafeError, get_logger, safe_message
 
 log = get_logger("notify")
 
@@ -14,7 +14,7 @@ COMBINED_LIMIT = 1500  # CallMeBot sends text in a GET URL; keep it comfortably 
 _WS = re.compile(r"\s+")
 
 
-class NotifyError(Exception):
+class NotifyError(SafeError):
     """Delivery failed. Message is safe to log (status codes only)."""
 
 
@@ -91,11 +91,8 @@ class Notifier(ABC):
         for group in group_alerts(alerts, cap):
             try:
                 self.send_group(group)
-            except NotifyError as exc:
-                log.warning("%s delivery failed (%s)", self.name, exc.args[0] if exc.args else "error")
-                failed.extend(group)
             except Exception as exc:  # never let a notifier crash the run
-                log.warning("%s delivery failed (%s)", self.name, err_name(exc))
+                log.warning("%s delivery failed (%s)", self.name, safe_message(exc))
                 failed.extend(group)
             else:
                 delivered.extend(group)

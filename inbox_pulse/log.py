@@ -61,6 +61,17 @@ def content_debug(text: str) -> None:
         print(text, file=sys.stderr)
 
 
+class SafeError(Exception):
+    """Base for our own exceptions whose first argument is written to be safe to log."""
+
+
 def err_name(exc: BaseException) -> str:
     """Exception type only: messages from IMAP/HTTP/pydantic can echo content or URLs."""
     return type(exc).__name__
+
+
+def safe_message(exc: BaseException) -> str:
+    """Our SafeError messages as-is; anything else reduced to its type name."""
+    if isinstance(exc, SafeError) and exc.args:
+        return str(exc.args[0])
+    return err_name(exc)

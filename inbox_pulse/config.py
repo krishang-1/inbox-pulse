@@ -19,10 +19,11 @@ from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
+from .log import SafeError
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, field_validator, model_validator
 
 
-class ConfigError(Exception):
+class ConfigError(SafeError):
     """Raised with a message that is safe to log (never contains config values)."""
 
 

@@ -19,10 +19,10 @@ import httpx
 from .classify.prompt import MAX_SUMMARY_WORDS
 from .classify.providers import Classifier, build_chain
 from .config import Config, ConfigError, QuietHours, Secrets, env_flag, load_config, load_dotenv, load_secrets
-from .log import content_allowed, content_debug, err_name, get_logger, setup_logging
+from .log import content_allowed, content_debug, err_name, get_logger, safe_message, setup_logging
 from .mail.imap import FetchResult, ImapError, fetch_new_mail
 from .mail.parse import Email
-from .notify import Alert, Notifier, NotifyError, build_notifier
+from .notify import Alert, Notifier, build_notifier
 from .notify.base import format_alert
 from .rules import decide, is_known_contact
 from .state import State
@@ -34,16 +34,6 @@ RULE_REASONS = {
     "vip_domain": "VIP domain",
     "keyword": "keyword in subject",
 }
-_SAFE_EXCEPTIONS = (ConfigError, ImapError, NotifyError)
-
-
-def safe_message(exc: BaseException) -> str:
-    """Our own exceptions carry safe messages; anything else is reduced to its type."""
-    if isinstance(exc, _SAFE_EXCEPTIONS) and exc.args:
-        return str(exc.args[0])
-    return err_name(exc)
-
-
 def in_quiet_hours(now_local: datetime, quiet: QuietHours) -> bool:
     if not quiet.enabled or quiet.start == quiet.end:
         return False
