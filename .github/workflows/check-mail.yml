@@ -1,0 +1,82 @@
+name: check-mail
+
+on:
+  schedule:
+    # Every 10 minutes, offset from the top of the hour (those runs get delayed most).
+    # PRIVATE repo? Use "7-59/30 * * * *" to stay under 2,000 free minutes/month.
+    - cron: "7-59/10 * * * *"
+    # Once a day: keepalive (see the keepalive job below). Also checks mail.
+    - cron: "13 3 * * *"
+  workflow_dispatch:
+  # No pull_request trigger, on purpose: this workflow uses secrets.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-mail
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      # State = hashes of processed Message-IDs (no email content).
+      # Caches are immutable, so each run saves under a new key and restores the newest.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: state
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+
+      - name: Check mail
+        run: python -m inbox_pulse.main
+        env:
+          INBOX_PULSE_CONFIG: ${{ secrets.INBOX_PULSE_CONFIG }}
+          IMAP_HOST: ${{ secrets.IMAP_HOST }}
+          IMAP_USER: ${{ secrets.IMAP_USER }}
+          IMAP_APP_PASSWORD: ${{ secrets.IMAP_APP_PASSWORD }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_PHONE_NUMBER_ID: ${{ secrets.META_PHONE_NUMBER_ID }}
+          META_TO_NUMBER: ${{ secrets.META_TO_NUMBER }}
+          META_TEMPLATE_NAME: ${{ secrets.META_TEMPLATE_NAME }}
+          META_TEMPLATE_LANG: ${{ secrets.META_TEMPLATE_LANG }}
+          LOG_LEVEL: INFO
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always() && hashFiles('state/state.json') != ''
+        with:
+          path: state
+          key: state-${{ github.run_id }}
+
+  # GitHub disables scheduled workflows in public repos after 60 days without
+  # repository activity. Re-enabling once a day keeps this one alive.
+  # Manual fallback: Actions tab -> check-mail -> "Enable workflow".
+  keepalive:
+    if: github.event.schedule == '13 3 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable this workflow
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/check-mail.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
