@@ -25,26 +25,68 @@ jobs:
       group: check-mail-state  # one mail check at a time (they share the state cache)
       cancel-in-progress: false
     steps:
+      # A fresh fork has no secrets yet: end green with a notice instead of failing
+      # every 10 minutes. Only emptiness is tested; values are never printed.
+      - name: Check required secrets
+        id: gate
+        env:
+          INBOX_PULSE_CONFIG: ${{ secrets.INBOX_PULSE_CONFIG }}
+          IMAP_HOST: ${{ secrets.IMAP_HOST }}
+          IMAP_USER: ${{ secrets.IMAP_USER }}
+          IMAP_APP_PASSWORD: ${{ secrets.IMAP_APP_PASSWORD }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_PHONE_NUMBER_ID: ${{ secrets.META_PHONE_NUMBER_ID }}
+          META_TO_NUMBER: ${{ secrets.META_TO_NUMBER }}
+        run: |
+          missing=0
+          [ -n "$INBOX_PULSE_CONFIG" ] || missing=$((missing + 1))
+          [ -n "$IMAP_HOST" ] || missing=$((missing + 1))
+          [ -n "$IMAP_USER" ] || missing=$((missing + 1))
+          [ -n "$IMAP_APP_PASSWORD" ] || missing=$((missing + 1))
+          [ -n "$GROQ_API_KEY" ] || missing=$((missing + 1))
+          if grep -Eq "^[[:space:]]*provider:[[:space:]]*['\"]?meta_cloud" <<< "$INBOX_PULSE_CONFIG"; then
+            [ -n "$META_ACCESS_TOKEN" ] || missing=$((missing + 1))
+            [ -n "$META_PHONE_NUMBER_ID" ] || missing=$((missing + 1))
+            [ -n "$META_TO_NUMBER" ] || missing=$((missing + 1))
+          else
+            [ -n "$CALLMEBOT_PHONE" ] || missing=$((missing + 1))
+            [ -n "$CALLMEBOT_APIKEY" ] || missing=$((missing + 1))
+          fi
+          if [ "$missing" -gt 0 ]; then
+            echo "inbox-pulse not configured: missing $missing secret(s), see README > Setup"
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.gate.outputs.configured == 'true'
         with:
           persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.gate.outputs.configured == 'true'
         with:
           python-version: "3.13"
           cache: pip
 
       - run: pip install -r requirements.txt
+        if: steps.gate.outputs.configured == 'true'
 
       # State = hashes of processed Message-IDs (no email content).
       # Caches are immutable, so each run saves under a new key and restores the newest.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.gate.outputs.configured == 'true'
         with:
           path: state
           key: state-${{ github.run_id }}
           restore-keys: state-
 
       - name: Check mail
+        if: steps.gate.outputs.configured == 'true'
         run: python -m inbox_pulse.main
         env:
           INBOX_PULSE_CONFIG: ${{ secrets.INBOX_PULSE_CONFIG }}
@@ -64,7 +106,7 @@ jobs:
           LOG_LEVEL: INFO
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always() && hashFiles('state/state.json') != ''
+        if: always() && steps.gate.outputs.configured == 'true' && hashFiles('state/state.json') != ''
         with:
           path: state
           key: state-${{ github.run_id }}

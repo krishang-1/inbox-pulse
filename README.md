@@ -92,7 +92,9 @@ gh secret set -f .env
 
 (`gh secret set -f .env` uploads every `KEY=value` line in `.env`. Remove `DRY_RUN` or `LOG_LEVEL` lines first if you added any.)
 
-**Run it once.** Go to *Actions → check-mail → Run workflow*, and the run should go green. The log only ever shows counts, for example:
+**Run it once.** Go to *Actions → check-mail → Run workflow*, and the run should go green.
+
+Until the required secrets are set, every run stops after its first step and still ends green, with the log line `inbox-pulse not configured: missing N secret(s), see README > Setup`. This means a fresh fork doesn't email you a failure every 10 minutes. The check only tests that each secret is non-empty and never prints values. It requires `INBOX_PULSE_CONFIG`, `IMAP_HOST`, `IMAP_USER`, `IMAP_APP_PASSWORD` and `GROQ_API_KEY`, plus either `CALLMEBOT_PHONE` and `CALLMEBOT_APIKEY`, or the three `META_*` secrets if your config has `provider: meta_cloud`. If your runs are green but you get no alerts, open a run and look for that line. The log only ever shows counts, for example:
 
 ```
 INFO inbox_pulse.main: fetched 12 (deferred 0), rules: 3 alert / 6 skip / 3 llm, llm: 1 important / 2 not / 0 unclassified, fail-open 0, retries 0, sent 2, failed 0
