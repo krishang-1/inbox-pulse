@@ -66,6 +66,19 @@ class Rules(_Strict):
         ]
     )
     promo_keywords: list[str] = Field(default_factory=list)
+    # Security signal: never auto-skipped, always judged by the LLM (fail-open = alert)
+    security_keywords: list[str] = Field(
+        default_factory=lambda: [
+            "security alert", "new sign-in", "new login", "sign-in attempt", "password reset",
+            "password changed", "2-step", "two-factor", "2fa", "personal access token", "api key",
+            "api token", "access key", "recovery email", "unusual activity", "suspicious",
+        ]
+    )
+    security_sender_domains: list[str] = Field(
+        default_factory=lambda: ["accounts.google.com", "github.com", "kaggle.com", "microsoft.com", "apple.com"]
+    )
+    # One-time codes you asked for yourself: NOT a security signal, normal rules apply
+    security_exclude_keywords: list[str] = Field(default_factory=lambda: ["verification code", "otp", "your code"])
 
     @field_validator(
         "vip_senders",
@@ -75,13 +88,16 @@ class Rules(_Strict):
         "blocked_senders",
         "blocked_domains",
         "promo_keywords",
+        "security_keywords",
+        "security_sender_domains",
+        "security_exclude_keywords",
         mode="after",
     )
     @classmethod
     def _normalise(cls, v: list[str]) -> list[str]:
         return _lower_list(v)
 
-    @field_validator("vip_domains", "blocked_domains", mode="after")
+    @field_validator("vip_domains", "blocked_domains", "security_sender_domains", mode="after")
     @classmethod
     def _strip_at(cls, v: list[str]) -> list[str]:
         return [d.lstrip("@") for d in v]

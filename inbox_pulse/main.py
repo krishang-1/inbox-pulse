@@ -96,6 +96,7 @@ def decide_all(
 ) -> list[Outcome]:
     outcomes: list[Outcome] = []
     uncertain: list[Email] = []
+    route: dict[str, str] = {}  # email key -> rule that sent it to the LLM
     for email in emails:
         if state.is_pending(email.key):  # important last run, delivery failed
             report.retries += 1
@@ -111,26 +112,28 @@ def decide_all(
             outcomes.append(Outcome(email, "skip", d.rule))
         else:
             uncertain.append(email)
+            route[email.key] = d.rule
 
     report.to_llm = len(uncertain)
     verdicts = classifier.classify(uncertain, cfg.what_matters_to_me) if (uncertain and classifier) else {}
     for email in uncertain:
         v = verdicts.get(email.key)
         if v is None:
-            if is_known_contact(email, cfg.rules):
+            security = route.get(email.key) == "security"
+            if security or is_known_contact(email, cfg.rules):
                 report.fail_open += 1
-                alert = _alert(email, snippet(email.body), "LLM unavailable; known contact")
-                outcomes.append(Outcome(email, "alert", "fail_open", alert))
+                why = "LLM unavailable; security alert" if security else "LLM unavailable; known contact"
+                outcomes.append(Outcome(email, "alert", "fail_open", _alert(email, snippet(email.body), why)))
             else:
                 report.unclassified += 1
                 outcomes.append(Outcome(email, "unclassified", "fail_open"))
         elif v.important and v.score >= cfg.llm.min_score:
             report.llm_important += 1
             alert = _alert(email, v.summary or snippet(email.body), v.reason or "LLM: important")
-            outcomes.append(Outcome(email, "alert", "llm", alert, v.score))
+            outcomes.append(Outcome(email, "alert", f"llm/{route.get(email.key)}", alert, v.score))
         else:
             report.llm_not += 1
-            outcomes.append(Outcome(email, "not_important", "llm", score=v.score))
+            outcomes.append(Outcome(email, "not_important", f"llm/{route.get(email.key)}", score=v.score))
     return outcomes
 
 

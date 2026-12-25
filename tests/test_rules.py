@@ -42,7 +42,8 @@ def rules() -> Rules:
         (mk(auto_submitted="no"), "llm", "uncertain"),
         (mk("no-reply@bank.com"), "skip", "noreply"),
         (mk("noreply@x.com"), "skip", "noreply"),
-        (mk("notifications@github.com"), "skip", "noreply"),
+        (mk("notifications@slack.com"), "skip", "noreply"),
+        (mk("notifications@github.com", list_unsubscribe=True), "llm", "security"),  # security sender domain
         (mk(subject="URGENT: 50% off today"), "skip", "promo_keyword"),
         (mk(subject="Your Offer Letter"), "alert", "keyword"),
         (mk(subject="Urgent!"), "alert", "keyword"),

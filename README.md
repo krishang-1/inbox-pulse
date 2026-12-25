@@ -14,12 +14,17 @@ _why: deadline change from professor_
 ## How it decides
 
 1. **Read-only fetch.** Unread mail from the last 24 hours comes in over IMAP. The mailbox is opened read-only (`EXAMINE` + `BODY.PEEK`), so nothing is ever marked read, moved or deleted. On Gmail, the Promotions, Social, Updates and Forums tabs are skipped at search time.
-2. **Rules first.** These are free, instant and predictable:
-   - always alert: your VIP senders, VIP domains, and keywords in the subject
-   - never alert: blocked senders, mailing lists (`List-Unsubscribe`), bulk/auto mail, `noreply@` addresses, promo keywords
+2. **Rules first.** These are free, instant and predictable. The first match wins:
+   1. blocked senders/domains → skip
+   2. VIP **senders** (exact address) → alert, even their newsletters
+   3. **security signal** → LLM, never auto-skipped. This means a security keyword in the subject ("security alert", "new sign-in", "password reset", "personal access token", …) or a sender at a security domain (accounts.google.com, github.com, …). One-time codes ("verification code", "OTP") don't count, because you asked for those yourself.
+   4. bulk signals (`List-Unsubscribe`, bulk/auto headers, `noreply@`, promo keywords) → skip, unless the sender is a VIP **domain**, in which case → LLM
+   5. VIP domains → alert
+   6. keywords in the subject → alert
+   7. everything else → LLM
 3. **The LLM decides the rest.** It reads up to 8 emails per call (sender, subject, first ~600 characters) along with your plain-English `what_matters_to_me`, and returns strict JSON: important or not, a score, a reason and a summary.
 4. **Fallback chain.** Groq `gpt-oss-20b` → `qwen3.8-27b` → `gpt-oss-120b`, then OpenRouter (optional), then Gemini (optional, opt-in). Rate limits (429) and missing models make it move on to the next one.
-5. **Fail open.** If every LLM fails, you are still alerted for mail from VIPs, `known_contacts`, or anything Gmail marked Important. Other mail is left for the next run, so nothing is lost.
+5. **Fail open.** If every LLM fails, you are still alerted for security-signalled mail and for mail from VIPs, `known_contacts`, or anything Gmail marked Important. Other mail is left for the next run, so nothing is lost.
 6. **Quiet hours.** No checks run during your quiet hours. The first run afterwards looks back over the whole window, so night-time mail arrives in the morning.
 7. **Batching.** You get at most 5 messages per run. If there are more alerts, they are combined into one message.
 

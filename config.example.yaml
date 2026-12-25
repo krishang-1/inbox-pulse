@@ -32,9 +32,9 @@ quiet_hours:
   end: "07:00"
 
 rules:
-  # ALWAYS alert (checked after blocked lists)
-  vip_senders: []          # e.g. ["mom@example.com", "boss@company.com"]
-  vip_domains: []          # e.g. ["mycollege.edu"]  (subdomains match too)
+  # Order: blocked -> VIP sender -> security signal -> bulk -> VIP domain -> keywords -> LLM
+  vip_senders: []          # ALWAYS alert, even their newsletters. e.g. ["mom@example.com"]
+  vip_domains: []          # alert, but bulk mail from these goes to the LLM. e.g. ["mycollege.edu"]
   always_keywords:         # case-insensitive, matched in the subject
     - urgent
     - interview
@@ -59,6 +59,36 @@ rules:
     - sale
     - unsubscribe
     - webinar
+
+  # SECURITY SIGNAL: never auto-skipped (even from noreply@ or with List-Unsubscribe).
+  # The LLM decides using what_matters_to_me; if every LLM fails, these alert.
+  security_keywords:            # case-insensitive, matched in the subject
+    - security alert
+    - new sign-in
+    - new login
+    - sign-in attempt
+    - password reset
+    - password changed
+    - 2-step
+    - two-factor
+    - 2fa
+    - personal access token
+    - api key
+    - api token
+    - access key
+    - recovery email
+    - unusual activity
+    - suspicious
+  security_sender_domains:      # subdomains match too
+    - accounts.google.com
+    - github.com
+    - kaggle.com
+    - microsoft.com
+    - apple.com
+  security_exclude_keywords:    # one-time codes you asked for: treated as normal mail
+    - verification code
+    - otp
+    - your code
 
 llm:
   # Tried in order; on rate limit (429), missing model (404) or error, the next is used.
